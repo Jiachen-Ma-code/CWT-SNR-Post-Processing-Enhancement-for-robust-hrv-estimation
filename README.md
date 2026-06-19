@@ -1,4 +1,4 @@
-# rppg-hrv-cwt-snr
+# CWT-SNR Post-Processing Enhancement for Robust HRV Estimation
 
 **Signal-quality-aware, HRV-preserving multi-band CWT-SNR post-processing for
 remote photoplethysmography (rPPG) -> heart-rate variability (HRV) from ordinary
@@ -11,13 +11,13 @@ face video.**
 > For research and education only. **Not a medical device.** Contains no PHI or
 > patient-level data; experiments use only the public, de-identified UBFC-rPPG set.
 
-`pyrppg` extracts a pulse signal from a face video (POS), cleans it with a
-continuous-wavelet-transform post-processing stage, and reports a full suite of
-heart-rate and HRV metrics against a contact-PPG reference. It is the offline,
-reproducible Python successor to a browser-only real-time demo
-(`rppg-hrv-detection`). It turns a flexible SNR band-pass ("CWT-SNR") into a
-robust, signal-quality-aware, **HRV-preserving** multi-band reconstruction,
-evaluated beyond correlation on a complete metric set.
+The `pyrppg` package extracts a pulse signal from a face video with **POS**,
+cleans it with a continuous-wavelet-transform (CWT) post-processing stage, and
+reports a full suite of heart-rate and HRV metrics against a contact-PPG
+reference. It is the offline, reproducible Python successor to a browser-only
+real-time demo (`rppg-hrv-detection`), and it turns a flexible SNR band-pass
+("CWT-SNR") into a robust, signal-quality-aware, **HRV-preserving** multi-band
+reconstruction -- evaluated beyond correlation on a complete metric set.
 
 ---
 
@@ -93,8 +93,8 @@ suppressing out-of-band noise.
 ## Install
 
 ```bash
-git clone https://github.com/Jiachen-Ma-code/CWT-SNR-Post-Processing-Enhancement-for-robust-hrv-estimation.git rppg-hrv-cwt-snr
-cd rppg-hrv-cwt-snr
+git clone https://github.com/Jiachen-Ma-code/CWT-SNR-Post-Processing-Enhancement-for-robust-hrv-estimation.git
+cd CWT-SNR-Post-Processing-Enhancement-for-robust-hrv-estimation
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .            # optional: import pyrppg from anywhere
