@@ -23,7 +23,8 @@ reconstruction -- evaluated beyond correlation on a complete metric set.
 
 ## Contents
 
-- [Why this exists](#why-this-exists)
+- [The problem](#the-problem)
+- [The method](#the-method)
 - [The key idea](#the-key-idea)
 - [Highlights](#highlights)
 - [Install](#install)
@@ -31,7 +32,6 @@ reconstruction -- evaluated beyond correlation on a complete metric set.
 - [Python API](#python-api)
 - [Data](#data)
 - [Illustrative results](#illustrative-results)
-- [How it works](#how-it-works)
 - [Repository layout](#repository-layout)
 - [Methods and baselines](#methods-and-baselines)
 - [Evaluation](#evaluation)
@@ -40,19 +40,75 @@ reconstruction -- evaluated beyond correlation on a complete metric set.
 - [References](#references)
 - [License](#license)
 
-## Why this exists
+## The problem
 
-A common rPPG pipeline extracts a pulse with **POS** and cleans it with a
-**CWT-SNR** post-processing step, then reports HRV quality as SDRR/RMSSD
-*correlation*. Correlation tells just part of the story: a post-processed pulse
-can correlate well yet be wrong on heart rate, inter-beat timing, or beat-to-beat
-variability. This repository turns that pipeline into a dataset-driven package
-that:
+Remote photoplethysmography (rPPG) recovers a pulse signal from facial video.
+From that pulse we can estimate **heart rate (HR)** and, more importantly,
+**heart-rate variability (HRV)** -- the beat-to-beat timing variation that
+reflects autonomic nervous system activity.
 
-1. reproduces the baseline post-processing methods faithfully,
-2. evaluates them on a **complete** HR/HRV suite (not just correlation), and
-3. provides an improved post-processing stage designed to **preserve HRV** while
-   still suppressing lighting/motion noise.
+The standard pipeline uses **POS** to extract a raw pulse, then a **CWT-SNR**
+post-processing step to suppress lighting and motion noise. This pipeline has
+four concrete problems:
+
+1. **Single-scale CWT reconstruction destroys HRV.**
+   The most common CWT clean-up keeps only the single most energetic wavelet
+   scale. This collapses every beat to the same period -- the output looks clean
+   (high SNR) but the beat-to-beat timing variation that HRV is computed from is
+   gone. In our experiments, single-scale gives the highest SNR yet the worst
+   RMSSD error.
+
+2. **Single-band reconstruction loses pulse morphology.**
+   A natural fix is to keep a band of scales around the pulse fundamental instead
+   of one scale (`cwt_snr_band`). This recovers some timing variation, but a
+   single band around the fundamental alone discards the **harmonic content**
+   that shapes the pulse waveform -- sharp peaks, dicrotic notches, and the
+   asymmetric beat shape that peak detectors rely on. Without harmonics, peak
+   localisation is less precise and beat-to-beat timing still degrades.
+
+3. **Signal-quality indices are HRV-hostile.**
+   Intuitive quality measures -- IBI consistency, peak regularity, pulse
+   stability -- all measure *regularity*. But HRV **is** irregularity. Gating
+   reconstruction with these indices systematically erases real HRV, reinforcing
+   the single-scale failure mode.
+
+4. **Evaluation stops at correlation.**
+   Existing work reports HRV quality as SDRR/RMSSD *correlation* only. A
+   post-processed pulse can correlate well with the reference yet be wrong on
+   absolute heart rate, inter-beat timing, or beat-to-beat variability.
+   Correlation alone cannot reveal these failures.
+
+This repository addresses all four: it provides a **multi-band, SQI-gated
+CWT post-processing stage** that preserves HRV while suppressing noise, uses
+only **SAFE (timing-blind) signal-quality indices**, and evaluates on a
+**complete HR/HRV metric suite** (MAE, RMSE, Bland-Altman, Lin's concordance)
+-- not just correlation.
+
+## The method
+
+```mermaid
+flowchart LR
+    subgraph Extract
+        direction TB
+        A["Face video / RGB"] --> B["ROI mean R, G, B"]
+        B --> C["rPPG extraction: POS / CHROM"]
+    end
+    subgraph Postprocessing
+        direction TB
+        D["CWT time-frequency scalogram"] --> E["SQI-gated multi-band selection: CWT-SNR"]
+        E --> F["Inverse CWT: HRV-preserving pulse"]
+        F --> G["Peak detection: R-R intervals"]
+        G --> H["HR and HRV: SDRR / RMSSD / pNN50"]
+    end
+    C --> D
+```
+
+POS is held fixed; the focus is the post-processing stage. The multi-band method
+estimates the pulse fundamental, keeps a Gaussian **band of wavelet scales**
+around it (and a weaker band at the first harmonic) so beat timing survives, and
+attenuates the reconstruction by a SAFE spectral-SNR confidence gate. Full
+derivation, the SNR definition, and the SQI taxonomy are in
+[docs/METHOD.md](docs/METHOD.md).
 
 ## The key idea
 
@@ -214,21 +270,6 @@ worst HRV** (clean-looking, variability collapsed), whereas the **multi-band
 method has the lowest RMSSD error and highest RMSSD agreement** while matching HR
 accuracy -- i.e. it denoises without flattening HRV. Re-run on the full
 42-subject set for representative numbers.
-
-## How it works
-
-```
-face video -> ROI mean-RGB -> rPPG (POS) -> post-processing -> peaks -> R-R -> HRV
-                                              ^
-                                  the post-processing stage
-```
-
-POS is held fixed; the focus is the post-processing stage. The multi-band method
-estimates the pulse fundamental, keeps a Gaussian **band of wavelet scales**
-around it (and a weaker band at the first harmonic) so beat timing survives, and
-attenuates the reconstruction by a SAFE spectral-SNR confidence gate. Full
-derivation, the SNR definition, and the SQI taxonomy are in
-[docs/METHOD.md](docs/METHOD.md).
 
 ## Repository layout
 
